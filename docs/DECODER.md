@@ -60,11 +60,25 @@ Garanoir, Gamaret and the Pinot noir clones come from a single site with 9 obser
 
 _Derived_ check, Neuchâtel station 1991–2020 means: veraison Garanoir 7 Aug, Chasselas 11 Aug, Gamaret 13 Aug, Pinot noir 18 Aug, Chardonnay 20 Aug.
 
-### 2.1 Sugar ripeness: Grapevine Sugar Ratio (GSR)
+### 2.1 Sugar ripeness: Grapevine Sugar Ripeness (GSR)
 
 [Parker2020a, Parker2020b] Same form as GFV, start day 91 (1 April), base 0 °C, thresholds per variety for 170–220 g/L of sugar. Predicts the date a sugar level is reached, i.e. a harvest proxy. Validation RMSE 7–10 days.
 
-Values we could verify: Chardonnay 170 g/L = 2723; Sauvignon blanc 200 g/L = 2820 [Parker2020b]; Pinot noir 190 g/L = 2788 (secondary, quoting Parker2020a). The full per-variety tables are in [Parker2020a] (paywalled); **Chasselas, Gamaret, Garanoir, Gewürztraminer are missing**. Until we have them, v1 reasons on veraison (§4).
+**F\* (°C·day above 0 °C from day 91), [Parker2020a] Table 4.** Blank: zero or one observation, or an unrealistic F\* (table note).
+
+| Variety        | 170 g/L | 180 g/L | 190 g/L | 200 g/L | 210 g/L | 220 g/L |
+| -------------- | ------: | ------: | ------: | ------: | ------: | ------: |
+| Sauvignon      |    2602 |    2671 |    2719 |    2820 |    2854 |    2895 |
+| Gewürztraminer |    2666 |    2729 |    2783 |    2862 |         |         |
+| Pinot noir     |    2695 |    2734 |    2788 |    2838 |    2899 |    2933 |
+| Gamay          |    2696 |    2753 |    2793 |    2863 |    2898 |    2954 |
+| Merlot         |    2696 |    2732 |    2794 |    2856 |    2904 |    2962 |
+| Chardonnay     |    2723 |    2772 |    2813 |    2892 |         |         |
+| Pinot gris     |    2752 |    2805 |    2852 |    2857 |    2998 |         |
+
+Read from the full text; the three values quoted elsewhere (Chardonnay 170, Sauvignon 200 [Parker2020b]; Pinot noir 190) match. Pinot noir, Merlot and Chardonnay are among the most reliable estimates (most observations).
+
+**Chasselas is not in the table, by design:** its sugar concentration plateaus around 170 g/L, later increases come from berry dehydration, so the authors omitted it from the classification [Parker2020a, §4.2]. Gamaret and Garanoir are not in the dataset. For these varieties a "date to reach X g/L" has no published threshold, and v1 reasons on veraison (§4).
 
 Sugar to potential alcohol: 210 g/L ≈ 12.5 % vol, 230 g/L ≈ 13.5 % vol; 17 g/L ≈ 1 % vol [vL2019].
 
@@ -104,7 +118,7 @@ _Derived_, Neuchâtel 1991–2020: IH **1708** (cool; sd 161, range 1425–2129)
 - Warm ripening lowers IBMP (bell pepper), rotundone, linalool; raises TDN (Riesling) and massoia lactone (overripe fruit) [vLD2016].
 - Above about 14 % vol is too high for optimum quality for most wines [vLD2016].
 
-v1 places the harvest relative to veraison until GSR values are available; that offset is an assumption and the rule that uses it is marked _estimated_.
+v1 places the harvest relative to veraison for every variety; that offset is an assumption and the rule that uses it is marked _estimated_. GSR (§2.1) can replace it later for the varieties in its table, not for Chasselas, Gamaret or Garanoir.
 
 ## 5. Water and nitrogen
 
@@ -151,7 +165,7 @@ Soil water holding capacity ranges from about 50 mm (shallow, stony) to more tha
 
 ## 7. Gaps
 
-1. **GSR tables** for all varieties and sugar levels [Parker2020a]; Chasselas, Gamaret, Garanoir, Gewürztraminer missing. To obtain via the author copy (HAL), a university library or the authors.
+1. **No GSR threshold** for Chasselas (omitted: sugar plateau near 170 g/L), Gamaret and Garanoir [Parker2020a]. Their ripening stays an estimate from veraison.
 2. **Müller-Thurgau** has no GFV parameters; only the Huglin threshold.
 3. Swiss GFV values (Garanoir, Gamaret, Pinot noir clones): one site, 9 observations, low EF.
 4. **Drinking window, sweetness**: no source; out of v1.
