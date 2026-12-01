@@ -12,7 +12,7 @@
 
 ## 2. MVP in one sentence
 
-> Pick a Neuchâtel parcel on a map and a grape; get the wine's likely profile (body, acidity, tannin, sweetness, aromatic family), its drinking window, and _why_ — in under 10 seconds, no account needed.
+> Pick a Neuchâtel parcel on a map and a grape; get the wine's likely profile (body, acidity, tannin, aromatic freshness) and _why_ — in under 10 seconds, no account needed.
 
 ### What the MVP does NOT do
 
@@ -59,14 +59,14 @@ vinomatrix/                     pnpm monorepo, TypeScript strict everywhere
 
 ## 5. Milestones — 6 weeks, one demo per week
 
-| #   | Week | Demo-able outcome                                                                                                                            |
-| --- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1  | 1    | Monorepo, CI, deploy pipeline live. Map of Neuchâtel vineyards (parcels from SITN) in prod at a public URL.                                  |
-| M2  | 2    | Click a parcel → side panel with its facts: commune, AOC, altitude, slope, aspect, soil class. Pipeline computes these in PostGIS.           |
-| M3  | 3    | Decoder v1: choose grape (+ vintage) → profile radar + drinking-window curve + "why" list. Engine fully tested.                              |
-| M4  | 4    | Auth + cellar: save a bottle (parcel/producer, grape, vintage, qty), list, "drink now / keep" status.                                        |
-| M5  | 5    | Polish for the portfolio: landing, README with screenshots/GIF, a11y pass, mobile, optional 3D terrain mode (Cesium/Resium) behind a toggle. |
-| M6  | 6    | Buffer. Feedback from one oenologist / encavage; fix the rules they laugh at. Write the blog post / LinkedIn post.                           |
+| #   | Week | Demo-able outcome                                                                                                                             |
+| --- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | 1    | Monorepo, CI, deploy pipeline live. Map of Neuchâtel vineyards (parcels from SITN) in prod at a public URL.                                   |
+| M2  | 2    | Click a parcel → side panel with its facts: commune, AOC, altitude, slope, aspect, soil class. Pipeline computes these in PostGIS.            |
+| M3  | 3    | Decoder v1: choose grape (+ vintage) → estimated ripening timing + profile radar + "why" list. Engine fully tested. Model: `docs/DECODER.md`. |
+| M4  | 4    | Auth + cellar: save a bottle (parcel/producer, grape, vintage, qty), list, "drink now / keep" status.                                         |
+| M5  | 5    | Polish for the portfolio: landing, README with screenshots/GIF, a11y pass, mobile, optional 3D terrain mode (Cesium/Resium) behind a toggle.  |
+| M6  | 6    | Buffer. Feedback from one oenologist / encavage; fix the rules they laugh at. Write the blog post / LinkedIn post.                            |
 
 Rule: **production from week 1.** Nothing waits for "complete".
 

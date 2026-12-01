@@ -27,6 +27,7 @@ later  good-first
 
 - [ ] Pipeline: download swissALTI3D tiles covering NE vineyards · area:pipeline type:feat · Tiles cached; coverage check for every parcel.
 - [ ] Pipeline: compute per-parcel altitude (mean), slope (mean, °) and aspect (circular mean, °) · area:pipeline type:feat · Stored on `parcel`; unit tests on a synthetic DEM; aspect sign convention documented (CLAUDE.md Geo).
+- [ ] Pipeline: local temperature per parcel (station NEU corrected by altitude, 0.65 °C / 100 m) · area:pipeline type:feat · Depends on altitude and MeteoSwiss load; formula and source in `docs/DECODER.md` §3.1.
 - [ ] Pipeline: AOC / commune attribution per parcel (spatial join) · area:pipeline type:feat · 100% of parcels attributed or flagged.
 - [ ] Pipeline: soil class per parcel (from NE soil map where available; fallback manual sectors) · area:pipeline type:feat · `soil_class`, `soil_source ∈ {map, estimated}`; coverage reported.
 - [ ] Domain: `Parcel` schema with facts (altitude, slope, aspect, soil, aoc, commune) · area:domain type:feat · Schema + decode/encode tests.
@@ -37,13 +38,15 @@ later  good-first
 ## M3 — Decoder v1
 
 - [ ] Domain: `Grape` table (NE cépages) with intrinsic traits · area:domain type:feat · ≥ 8 grapes; each trait sourced in `docs/DATA.md`.
-- [ ] Domain: `DecodeInput` / `DecodeResult` / `Profile` schemas · area:domain type:feat · Profile axes: body, acidity, tannin, sweetness, aromatic family, drinking window (from, peak, to).
+- [ ] Domain: `DecodeInput` / `DecodeResult` / `Profile` schemas · area:domain type:feat · Profile axes: body, acidity, tannin, aromatic freshness; ordinal effects (see `docs/DECODER.md`). Drinking window and sweetness out of the MVP (ADR 0003).
 - [ ] Domain: rules engine — `decode()` applies named rules, returns fired rule ids + explanations · area:domain type:feat · Deterministic; snapshot per rule; coverage ≥ 90% on package.
 - [ ] Domain: first 15 rules (grape baseline, altitude → acidity, aspect → ripeness/body, slope/soil → structure, vintage adjustment) · area:domain type:feat · Each rule has `explain()` in FR; `docs/RULES_CHANGELOG.md` started.
 - [ ] API: `POST /decode` · area:api type:feat · Validated input; returns DecodeResult; e2e test.
 - [ ] Web: grape + vintage picker in the side panel · area:web type:feat · Disabled grapes not planted in that AOC are greyed with a tooltip.
 - [ ] Web: profile radar chart (Recharts) · area:web type:feat · Accessible table fallback (`<details>`); tokens for colours.
-- [ ] Web: drinking-window curve (now marker, peak) · area:web type:feat · Respects vintage; tooltip in FR.
+- [ ] Domain: GFV phenology — local temperature (lapse rate) and stage date from a heat sum · area:domain type:feat · Pure; F\* per variety cited from `docs/DECODER.md` §2; tests on synthetic temperatures.
+- [ ] Pipeline: load MeteoSwiss daily temperatures (station NEU) into PostGIS · area:pipeline type:feat · Idempotent; attribution in `docs/DATA.md`.
+- [ ] Web: ripening timeline (veraison, estimated ripening, ideal window) · area:web type:feat · Respects vintage; tooltip in FR.
 - [ ] Web: "Pourquoi ?" list from fired rules · area:web type:feat · Each item expandable; copyable text.
 
 ## M4 — Auth + cellar
@@ -53,7 +56,7 @@ later  good-first
 - [ ] API: cellar CRUD `GET/POST/PATCH/DELETE /cellar/bottles` scoped to user · area:api type:feat · Authorisation tests (user A cannot read user B).
 - [ ] Web: sign-in UI (FR) · area:web type:feat · Works on mobile; error states.
 - [ ] Web: "Ajouter à ma cave" from a decoded wine · area:web type:feat · Optimistic update with TanStack Query.
-- [ ] Web: cellar list with status chip (à boire / garder / apogée) computed from decoder · area:web type:feat · Sort by status/vintage; empty state.
+- [ ] Web: cellar list · area:web type:feat · Sort by vintage; empty state. (Status chip à boire / garder / apogée moved to `later`: needs a drinking window, ADR 0003.)
 
 ## M5 — Portfolio polish
 
