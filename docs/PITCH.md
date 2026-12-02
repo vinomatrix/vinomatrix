@@ -12,16 +12,18 @@
 
 ## 2. MVP in one sentence
 
-> Pick a Neuchâtel parcel on a map and a grape; get the wine's likely profile (body, acidity, tannin, aromatic freshness) and _why_ — in under 10 seconds, no account needed.
+> Enter a Neuchâtel wine (grape, vintage, commune or lieu-dit); get its likely profile (body, acidity, tannin, aromatic freshness) from the vineyard parcels of that zone, how confident we are, and _why_ — in under 10 seconds, no account needed.
+
+Labels almost never name a parcel, so the flow starts from the wine and aggregates the terroir over the zone it names ([ADR 0004](adr/0004-wine-terroir-linking-unit.md)). The map shows the resolved zone.
 
 ### What the MVP does NOT do
 
 - No user reviews, ratings, or social features
-- No label scanning / OCR / barcode
+- No label scanning / OCR / barcode — except label reading in milestone M-AI ([ADR 0005](adr/0005-scope-ai-label-extraction-and-evals.md)); still no barcode
 - No price data, no shop integration
 - No regions outside Neuchâtel (engine is universal; data is not)
 - No native app — responsive web only
-- No LLM in the hot path (a rules engine we can explain and test; an LLM may _write the explanation text_ later, behind a feature flag)
+- No LLM in the hot path (a rules engine we can explain and test; an LLM may _write the explanation text_ later, behind a feature flag). The M-AI vision model only turns a label photo into the input a user could type; it never decodes
 
 ## 3. Data
 
@@ -59,14 +61,16 @@ vinomatrix/                     pnpm monorepo, TypeScript strict everywhere
 
 ## 5. Milestones — 6 weeks, one demo per week
 
-| #   | Week | Demo-able outcome                                                                                                                             |
-| --- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1  | 1    | Monorepo, CI, deploy pipeline live. Map of Neuchâtel vineyards (parcels from SITN) in prod at a public URL.                                   |
-| M2  | 2    | Click a parcel → side panel with its facts: commune, AOC, altitude, slope, aspect, soil class. Pipeline computes these in PostGIS.            |
-| M3  | 3    | Decoder v1: choose grape (+ vintage) → estimated ripening timing + profile radar + "why" list. Engine fully tested. Model: `docs/DECODER.md`. |
-| M4  | 4    | Auth + cellar: save a bottle (parcel/producer, grape, vintage, qty), list, "drink now / keep" status.                                         |
-| M5  | 5    | Polish for the portfolio: landing, README with screenshots/GIF, a11y pass, mobile, optional 3D terrain mode (Cesium/Resium) behind a toggle.  |
-| M6  | 6    | Buffer. Feedback from one oenologist / encavage; fix the rules they laugh at. Write the blog post / LinkedIn post.                            |
+| #    | Week     | Demo-able outcome                                                                                                                                  |
+| ---- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1   | 1        | Monorepo, CI, deploy pipeline live. Map of Neuchâtel vineyards (parcels from SITN) in prod at a public URL.                                        |
+| M2   | 2        | Click a parcel → side panel with its facts: commune, AOC, altitude, slope, aspect, soil class. Pipeline computes these in PostGIS.                 |
+| M3   | 3        | Decoder v1: choose grape (+ vintage) → estimated ripening timing + profile radar + "why" list. Engine fully tested. Model: `docs/DECODER.md`.      |
+| M3b  | 3–4      | Wine-first linking: commune / lieu-dit autocomplete → aggregated terroir profile of the zone, confidence indicator, "Profil basé sur…" (ADR 0004). |
+| M4   | 4        | Auth + cellar: save a bottle (parcel/producer, grape, vintage, qty), list, "drink now / keep" status.                                              |
+| M5   | 5        | Polish for the portfolio: landing, README with screenshots/GIF, a11y pass, mobile, optional 3D terrain mode (Cesium/Resium) behind a toggle.       |
+| M6   | 6        | Buffer. Feedback from one oenologist / encavage; fix the rules they laugh at. Write the blog post / LinkedIn post.                                 |
+| M-AI | after M1 | Label reading: photo → validated JSON → deterministic match on official names; eval set of ~50 labels, report across 2–3 models (ADR 0005).        |
 
 Rule: **production from week 1.** Nothing waits for "complete".
 
@@ -80,9 +84,9 @@ Rule: **production from week 1.** Nothing waits for "complete".
 
 ## 7. Risks
 
-| Risk                                | Mitigation                                                                 |
-| ----------------------------------- | -------------------------------------------------------------------------- |
-| Soil data patchy for NE             | Manual soil classes per sector for MVP; mark as "estimated" in the UI      |
-| Decoder rules are wrong             | They will be. Version them, show the "why", get one expert to review in M6 |
-| Scope creep (3D, LLM, more regions) | Everything not in M1–M5 goes to a `later` label. No exceptions before M5   |
-| Time competes with job applications | 30/70 split, applications in the morning, code after                       |
+| Risk                                | Mitigation                                                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Soil data patchy for NE             | Manual soil classes per sector for MVP; mark as "estimated" in the UI                                             |
+| Decoder rules are wrong             | They will be. Version them, show the "why", get one expert to review in M6                                        |
+| Scope creep (3D, LLM, more regions) | Everything not in M1–M5 goes to a `later` label. No exceptions before M5, except label reading in M-AI (ADR 0005) |
+| Time competes with job applications | 30/70 split, applications in the morning, code after                                                              |

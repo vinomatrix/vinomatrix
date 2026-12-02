@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-30
+- Amended by: [0004](0004-wine-terroir-linking-unit.md) (the decoder input is a zone profile, not a single parcel)
 
 ## Context
 
