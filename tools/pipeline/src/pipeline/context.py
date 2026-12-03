@@ -4,6 +4,7 @@ import os
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 PIPELINE_DIR = Path(__file__).resolve().parents[2]
@@ -25,3 +26,5 @@ class Context:
     env: Mapping[str, str] = field(default_factory=lambda: dict(os.environ))
     http_get: HttpGet = urllib_get
     refresh: bool = False
+    # Injected so tests do not depend on the real date.
+    today: Callable[[], date] = date.today

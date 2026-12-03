@@ -13,7 +13,12 @@ import psycopg
 import pytest
 
 from pipeline.context import Context
-from pipeline.meteoswiss import DailyRow, load_daily_temperature, load_temperatures_into
+from pipeline.meteoswiss import (
+    DailyRow,
+    cache_file,
+    load_daily_temperature,
+    load_temperatures_into,
+)
 
 DATABASE_URL = os.environ.get("DATABASE_URL")
 pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="needs DATABASE_URL and a migrated DB")
@@ -69,3 +74,28 @@ def test_missing_cache_is_reported(tmp_path: Path) -> None:
     ctx = Context(cache_dir=tmp_path, env={"DATABASE_URL": DATABASE_URL})
     with pytest.raises(FileNotFoundError, match="run fetch_meteoswiss first"):
         load_daily_temperature(ctx)
+
+
+def count_rows() -> int:
+    # Own connection, no `conn` fixture: its DELETE would lock the rows and make a load hang.
+    assert DATABASE_URL
+    with psycopg.connect(DATABASE_URL) as connection:
+        row = connection.execute("SELECT count(*) FROM daily_temperature").fetchone()
+    return row[0] if row else 0
+
+
+def test_an_old_gap_writes_nothing(tmp_path: Path) -> None:
+    assert DATABASE_URL
+    before = count_rows()
+    header = "station_abbr;reference_timestamp;tre200d0\n"
+    (tmp_path / cache_file("historical")).write_text(
+        header + "NEU;31.12.2025 00:00;1.0\n", "latin-1"
+    )
+    (tmp_path / cache_file("recent")).write_text(header + "NEU;02.12.2026 00:00;2.0\n", "latin-1")
+    ctx = Context(
+        cache_dir=tmp_path, env={"DATABASE_URL": DATABASE_URL}, today=lambda: date(2026, 12, 3)
+    )
+
+    with pytest.raises(RuntimeError, match="missing from 2026-01-01 to 2026-12-01"):
+        load_daily_temperature(ctx)
+    assert count_rows() == before
