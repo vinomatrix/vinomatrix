@@ -64,3 +64,24 @@ Only the geometry, the code, the declaration id and the year are fetched (`PROPE
 `parcel.planted_share = area(parcel ∩ union of the vine surfaces touching it) / area(parcel)`, between 0 and 1, computed in PostGIS (LV95, so areas are in m²). Result on 2026-11-23: 2611 parcels, 289 at 0, 193 in (0, 0.5], 1788 in (0.5, 1), 341 at 1; **2129 above 0.5**. That is about 530 ha planted out of the 603 ha of the cadastre.
 
 Limits: the declarations cover farms that claim direct payments. Very small or hobby vineyards may be missing, so a parcel at 0 is "not declared as vineyard in 2025", not proof that it has no vines.
+
+## Daily temperatures (MeteoSwiss, station NEU)
+
+|                |                                                                                                                                                                                                                                   |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Dataset        | SwissMetNet automatic weather stations, daily values — STAC collection `ch.meteoschweiz.ogd-smn`                                                                                                                                  |
+| Producer       | MeteoSwiss (Federal Office of Meteorology and Climatology)                                                                                                                                                                        |
+| Distributor    | [data.geo.admin.ch](https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-smn/items/neu), docs: [opendatadocs.meteoswiss.ch](https://opendatadocs.meteoswiss.ch/a-data-groundbased/a1-automatic-weather-stations) |
+| Files          | `neu/ogd-smn_neu_d_historical.csv` (1864 → 31 Dec of last year), `neu/ogd-smn_neu_d_recent.csv` (1 Jan of this year → yesterday, updated daily)                                                                                   |
+| Station        | Neuchâtel (NEU), 485 m, LV95 2563087 / 1205560                                                                                                                                                                                    |
+| Parameter      | `tre200d0`: air temperature 2 m above ground, daily mean, °C                                                                                                                                                                      |
+| Format         | `;`-separated, Latin-1, dates `dd.mm.yyyy HH:MM`                                                                                                                                                                                  |
+| Access         | Open, no registration                                                                                                                                                                                                             |
+| Terms          | Open Government Data, CC BY                                                                                                                                                                                                       |
+| Attribution    | **Source : MétéoSuisse**                                                                                                                                                                                                          |
+| Pipeline steps | `fetch_meteoswiss` → `tools/pipeline/.cache/ogd-smn_neu_d_*.csv`; `load_daily_temperature` → table `daily_temperature`                                                                                                            |
+
+### What the data is
+
+- 59 501 days from 1864-01-01, no empty daily mean (as of 2026-12-01).
+- The recent file can lag: on 2026-12-01 it jumped from 26 November to 1 December. `load_daily_temperature` logs every gap and does not fill it; the next run adds the days MeteoSwiss publishes late. Heat sums over a gap are too low, which is why the domain `DailySeries` schema rejects gaps.
