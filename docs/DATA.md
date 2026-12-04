@@ -90,3 +90,31 @@ Limits: the declarations cover farms that claim direct payments. Very small or h
 ### Yearly switch
 
 Each January MeteoSwiss moves last year from `recent` into `historical`, and `recent` restarts on 1 January. The exact switch date is not documented, so `fetch_meteoswiss` checks the cached `historical` by its **content**: when it does not reach 31 December of last year, it is downloaded again, on every run until MeteoSwiss has switched. A stale `historical` next to a fresh `recent` would otherwise leave the whole previous year out; the 10-day rule above makes that case fail loudly.
+
+## Zones: localities, communes, lieux-dits (swisstopo)
+
+The zones a wine label can name (ADR 0004 and its amendment). All three are swisstopo open government data: free use, **attribution required**: **Source : Office fédéral de topographie swisstopo**. Terms: [swisstopo OGD conditions](https://www.swisstopo.admin.ch/ogd-conditions); the STAC catalogue labels them "proprietary" but links to these conditions.
+
+| Level             | Dataset                                                  | Format / access                                                                                                                                                       | Filter                                                    |
+| ----------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Locality          | Official index of localities with postcode and perimeter | geo.admin.ch [identify API](https://api3.geo.admin.ch/rest/services/api/MapServer/identify), layer `ch.swisstopo-vd.ortschaftenverzeichnis_plz`, GeoJSON, pages of 50 | Bounding box of the vineyard parcels + 1 km               |
+| Political commune | swissBOUNDARIES3D, table `tlm_hoheitsgebiet`             | GeoPackage (zip), newest edition from STAC `ch.swisstopo.swissboundaries3d`                                                                                           | Canton 24, `objektart = 'Gemeindegebiet'` (no lake areas) |
+| Lieu-dit          | swissNAMES3D, `swissNAMES3D_PKT.csv`                     | CSV (zip), newest edition from STAC `ch.swisstopo.swissnames3d`                                                                                                       | `Flurname swisstopo`, `Lokalname swisstopo`, same box     |
+
+- **CRS:** EPSG:2056 everywhere. swissBOUNDARIES3D carries heights; geometries are flattened (`ST_Force2D`).
+- **Pipeline steps:** `fetch_zones` → `tools/pipeline/.cache/{localities_ne.geojson, swissboundaries3d.gpkg.zip, swissnames3d.csv.zip}` (again only with `--refresh`); `load_zones` → table `zone`; `attach_parcels` → `parcel.commune_id`, `locality_id`, `lieu_dit_id`, recomputed on every sync.
+- **Editions:** the step asks the STAC catalogue for the newest edition (by `datetime`) instead of pinning a year, so next year's edition comes with `--refresh` and no code change.
+- **Identify API:** free, no registration, subject to [fair use](https://www.geo.admin.ch/en/general-terms-of-use-fsdi) (the [API FAQ](https://api.geo.admin.ch/api/faq/index.html) quotes 20 requests per minute on average); a refresh makes 3 requests.
+
+### Why these formats
+
+- The locality index has no GeoPackage (CSV without geometry, shapefile, FileGDB, INTERLIS). The identify API returns GeoJSON for just the vineyard area, the format the pipeline already loads for parcels, with no new dependency.
+- A GeoPackage is SQLite: read with Python's `sqlite3`; its geometry blob is a short header followed by standard WKB, which PostGIS reads.
+- swissNAMES3D also exists as GeoPackage (460 MB), but lieux-dits are points and the CSV (32 MB zipped) already carries their coordinates.
+
+### What the data is (as of 2026-12-04)
+
+- 121 localities, 24 communes, 4114 lieux-dits in the box. Localities cover the territory without gaps; a locality can span two communes (Cormondrèche: Neuchâtel and Milvignes).
+- Labels keep village names of merged communes: Auvernier is in Milvignes (2013), Cormondrèche in Neuchâtel (2021), Saint-Blaise in Laténa (2025). Hence the locality level.
+- Locality names carry a canton suffix ("Cressier NE") and postal abbreviations ("St-Blaise"): `normalize_place_name` (migration 0004) maps them to one key.
+- Attachment: every parcel has a commune and a locality; every parcel has a lieu-dit of its locality within 500 m (`MAX_LIEU_DIT_DISTANCE_M`). Distance from the lieu-dit point to the parcel: median 45 m, 90 % under 112 m, max 315 m; 231 parcels contain their lieu-dit.
