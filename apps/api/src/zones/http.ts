@@ -33,17 +33,10 @@ export const ZonesHttp = HttpApiBuilder.group(
             case "NotFound":
               return yield* new ZoneNotFound({ name: query.name });
             case "Ambiguous":
+              // Encoding against ZoneCandidate drops the qualifier keys of each match.
               return {
                 _tag: "Ambiguous" as const,
-                candidates: decision.candidates.map(
-                  ({ id, name, level, locality, parcelCount }) => ({
-                    id,
-                    name,
-                    level,
-                    locality,
-                    parcelCount,
-                  }),
-                ),
+                candidates: decision.candidates,
                 qualifier: decision.qualifier,
               };
             case "Resolved": {
@@ -55,8 +48,9 @@ export const ZonesHttp = HttpApiBuilder.group(
               );
               return {
                 _tag: "Resolved" as const,
-                // The rule may lower the confidence (qualifier that matched nothing).
-                zone: { ...zone, confidence: decision.confidence },
+                zone,
+                // From the rule: lowered when the qualifier matched nothing.
+                confidence: decision.confidence,
                 qualifier: decision.qualifier,
               };
             }

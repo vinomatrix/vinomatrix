@@ -21,11 +21,12 @@ const runSql = (statement: (sql: SqlClient.SqlClient) => Effect.Effect<unknown, 
     Effect.flatMap(SqlClient.SqlClient, statement).pipe(Effect.provide(PgLive), Effect.orDie),
   );
 
+// starts_with, not LIKE: `_` is a LIKE wildcard and would widen the delete.
 const cleanUp = () =>
   runSql((sql) =>
     Effect.andThen(
-      sql`DELETE FROM parcel WHERE source_id LIKE 'TEST_ZONE_%'`,
-      sql`DELETE FROM zone WHERE id LIKE '%:test_e2e_%'`,
+      sql`DELETE FROM parcel WHERE starts_with(source_id, 'TEST_ZONE_')`,
+      sql`DELETE FROM zone WHERE starts_with(split_part(id, ':', 2), 'test_e2e_')`,
     ),
   );
 
@@ -102,10 +103,9 @@ describe.skipIf(!process.env.DATABASE_URL)("/zones against PostGIS", () => {
   it("serves the locality area in WGS84 with its parcels and communes", async () => {
     const { body } = await resolve("name=St-Testin");
     if (body?._tag !== "Resolved") throw new Error("expected Resolved");
-    expect(body.qualifier).toBe("none");
+    expect([body.qualifier, body.confidence]).toEqual(["none", "low"]);
     expect(body.zone).toMatchObject({
       level: "locality",
-      confidence: "low",
       parcelCount: 2,
       communes: [{ id: "commune:test_e2e_c", name: "Testcommune" }],
     });
@@ -117,21 +117,20 @@ describe.skipIf(!process.env.DATABASE_URL)("/zones against PostGIS", () => {
   it("serves a lieu-dit as the union of its parcels", async () => {
     const { body } = await resolve("name=Les%20Essais&qualifier=St-Testin");
     if (body?._tag !== "Resolved") throw new Error("expected Resolved");
-    expect(body.qualifier).toBe("matched");
+    expect([body.qualifier, body.confidence]).toEqual(["matched", "medium"]);
     expect(body.zone).toMatchObject({
       level: "lieu_dit",
-      confidence: "medium",
       locality: { id: "locality:test_e2e_1", name: "St-Testin" },
       parcelCount: 2,
     });
     expect(body.zone.geometry.coordinates).toHaveLength(2); // two separate parcels
   });
 
-  it("treats a qualifier that normalizes to nothing as no qualifier", async () => {
-    for (const blank of ["%20", "%20NE"]) {
+  it("treats an empty qualifier, or one that normalizes to nothing, as no qualifier", async () => {
+    for (const blank of ["", "%20", "%20NE"]) {
       const { body } = await resolve(`name=Les%20Essais&qualifier=${blank}`);
       if (body?._tag !== "Resolved") throw new Error("expected Resolved");
-      expect([body.qualifier, body.zone.confidence]).toEqual(["none", "medium"]);
+      expect([body.qualifier, body.confidence]).toEqual(["none", "medium"]);
     }
   });
 

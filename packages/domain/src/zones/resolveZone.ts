@@ -2,10 +2,13 @@ import type { Confidence, QualifierUse, ZoneCandidate, ZoneLevel } from "../sche
 
 // A zone whose normalized name equals the searched one, with the keys a qualifier is compared to.
 // Keys are normalized by the database (normalize_place_name), the only implementation.
-export type ZoneMatch = ZoneCandidate & {
+export type ZoneMatch = Omit<ZoneCandidate, "confidence"> & {
   readonly localityKey: string | null;
   readonly communeKeys: readonly string[];
 };
+
+// A match with the confidence of this resolution: the one place where confidence is decided.
+export type RatedMatch = ZoneMatch & { readonly confidence: Confidence };
 
 export type ZoneDecision =
   | {
@@ -16,7 +19,7 @@ export type ZoneDecision =
     }
   | {
       readonly _tag: "Ambiguous";
-      readonly candidates: readonly ZoneMatch[];
+      readonly candidates: readonly RatedMatch[];
       readonly qualifier: QualifierUse;
     }
   | { readonly _tag: "NotFound" };
@@ -46,13 +49,18 @@ const firstLevel = (
   return [];
 };
 
+// A qualifier that matched nothing is not silently dropped: the answer says so, less sure.
+const rate = (match: ZoneMatch, qualifier: QualifierUse): Confidence =>
+  qualifier === "ignored" ? "low" : confidenceOf(match.level);
+
 const decide = (matches: readonly ZoneMatch[], qualifier: QualifierUse): ZoneDecision => {
   const [only, ...others] = matches;
   if (only === undefined) return { _tag: "NotFound" };
-  if (others.length > 0) return { _tag: "Ambiguous", candidates: matches, qualifier };
-  // A qualifier that matched nothing is not silently dropped: the answer says so, less sure.
-  const confidence = qualifier === "ignored" ? "low" : confidenceOf(only.level);
-  return { _tag: "Resolved", match: only, qualifier, confidence };
+  if (others.length > 0) {
+    const candidates = matches.map((m) => ({ ...m, confidence: rate(m, qualifier) }));
+    return { _tag: "Ambiguous", candidates, qualifier };
+  }
+  return { _tag: "Resolved", match: only, qualifier, confidence: rate(only, qualifier) };
 };
 
 // Pick the zone a label means among the zones sharing its normalized name. Only zones holding

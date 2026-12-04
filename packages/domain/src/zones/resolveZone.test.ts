@@ -128,9 +128,12 @@ describe("resolveZone with a qualifier", () => {
   });
 
   it("stays ambiguous, qualifier ignored, when it matches none of the candidates", () => {
-    expect(ambiguous(resolveZone([auvernier, bevaix], "neuchatel"))).toEqual([
-      ["ruilleres auvernier", "ruilleres bevaix"],
-      "ignored",
+    const decision = resolveZone([auvernier, bevaix], "neuchatel");
+    expect(ambiguous(decision)).toEqual([["ruilleres auvernier", "ruilleres bevaix"], "ignored"]);
+    // Each candidate carries the lowered confidence, kept after the user picks one.
+    expect(decision._tag === "Ambiguous" && decision.candidates.map((c) => c.confidence)).toEqual([
+      "low",
+      "low",
     ]);
   });
 

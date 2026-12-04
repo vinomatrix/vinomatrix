@@ -31,7 +31,6 @@ const zone = (zoneId: ZoneId, level: Zone["level"]): Zone => ({
   id: zoneId,
   name: "Les Ruillères",
   level,
-  confidence: level === "lieu_dit" ? "medium" : "low",
   locality: level === "lieu_dit" ? { id: AUVERNIER, name: "Auvernier" } : null,
   communes: [{ id: id("commune:6416"), name: "Milvignes" }],
   parcelCount: 4,
@@ -101,7 +100,7 @@ describe("GET /zones/resolve", () => {
     expect(body.zone.id).toBe(RUILLERES_A);
     expect(body.zone.geometry.type).toBe("MultiPolygon");
     expect(body.qualifier).toBe("ignored");
-    expect(body.zone.confidence).toBe("low");
+    expect(body.confidence).toBe("low");
   });
 
   it("returns light candidates, without geometry, when the name is ambiguous", async () => {
@@ -113,16 +112,23 @@ describe("GET /zones/resolve", () => {
     expect(body.candidates.map((c) => c.id)).toEqual([RUILLERES_A, RUILLERES_B]);
     // No qualifier given: "none", not a misleading "matched".
     expect(body.qualifier).toBe("none");
+    // Only the light fields: the qualifier keys of the matches are dropped by encoding.
     expect(raw.candidates.map((c) => Object.keys(c).sort())).toEqual([
-      ["id", "level", "locality", "name", "parcelCount"],
-      ["id", "level", "locality", "name", "parcelCount"],
+      ["confidence", "id", "level", "locality", "name", "parcelCount"],
+      ["confidence", "id", "level", "locality", "name", "parcelCount"],
     ]);
+    expect(body.candidates.map((c) => c.confidence)).toEqual(["medium", "medium"]);
   });
 
   it("answers 404 when no zone with vines has that name", async () => {
     const response = await none.get("/zones/resolve?name=Nowhere");
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ _tag: "ZoneNotFound", name: "Nowhere" });
+  });
+
+  it("accepts an empty qualifier instead of answering 400", async () => {
+    // The empty fake finds nothing: 404 means the query decoded, the qualifier was accepted.
+    expect((await none.get("/zones/resolve?name=Auvernier&qualifier=")).status).toBe(404);
   });
 
   it.each([

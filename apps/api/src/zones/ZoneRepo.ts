@@ -5,7 +5,7 @@ import {
   ZoneLevel,
   type ZoneRef,
 } from "@vinomatrix/domain/schema";
-import { type ZoneMatch, confidenceOf } from "@vinomatrix/domain/zones";
+import type { ZoneMatch } from "@vinomatrix/domain/zones";
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 
@@ -84,10 +84,9 @@ export class ZoneRepo extends Context.Service<
         name: string,
         qualifier: string | undefined,
       ) {
-        const qualifierKey = qualifier === undefined ? null : yield* qualifierKeyOf(qualifier);
         // A locality lies in itself: "Auvernier, Auvernier" agrees with the locality Auvernier.
         // A commune is already among the communes of its own parcels.
-        const rows = yield* sql`
+        const lookup = sql`
           SELECT z.id, z.name, z.level,
                  l.id AS locality_id, l.name AS locality_name,
                  CASE WHEN z.level = 'locality' THEN z.name_norm ELSE l.name_norm END
@@ -106,6 +105,11 @@ export class ZoneRepo extends Context.Service<
           WHERE z.name_norm = normalize_place_name(${name}) AND v.parcel_count > 0
           ORDER BY z.level, z.name, z.id
         `.pipe(Effect.orDie);
+        // Two queries kept apart (the key exists even when nothing matches), run concurrently.
+        const [rows, qualifierKey] = yield* Effect.all(
+          [lookup, qualifier === undefined ? Effect.succeed(null) : qualifierKeyOf(qualifier)],
+          { concurrency: 2 },
+        );
         const decoded = yield* decodeMatchRows(rows).pipe(Effect.orDie);
         return {
           qualifierKey,
@@ -164,7 +168,6 @@ export class ZoneRepo extends Context.Service<
           id: row.id,
           name: row.name,
           level: row.level,
-          confidence: confidenceOf(row.level),
           locality: localityRef(row.locality_id, row.locality_name),
           communes: row.communes,
           parcelCount: row.parcel_count,

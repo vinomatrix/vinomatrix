@@ -4,6 +4,7 @@ import { Bbox } from "../schema/Bbox.ts";
 import { ParcelCollection } from "../schema/Parcel.ts";
 import {
   PlaceName,
+  Qualifier,
   UnknownZone,
   Zone,
   ZoneId,
@@ -32,7 +33,7 @@ export class ZonesGroup extends HttpApiGroup.make("zones")
     // "Auvernier", or "Les Ruillères" with qualifier "Auvernier". Ambiguous names return light
     // candidates; the client asks for the chosen one with `get`.
     HttpApiEndpoint.get("resolve", "/resolve", {
-      query: { name: PlaceName, qualifier: Schema.optional(PlaceName) },
+      query: { name: PlaceName, qualifier: Schema.optional(Qualifier) },
       success: ZoneResolution,
       error: ZoneNotFound,
     }),
