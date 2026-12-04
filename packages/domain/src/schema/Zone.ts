@@ -1,0 +1,66 @@
+import { Schema } from "effect";
+import { MultiPolygon } from "./Parcel.ts";
+
+// Zones a wine label can name (ADR 0004 and its amendment). Ids are stable source ids prefixed by
+// level, e.g. "locality:2012-00" (Auvernier), "commune:6416" (Milvignes), "lieu_dit:<uuid>".
+export const ZoneId = Schema.NonEmptyString.pipe(Schema.brand("ZoneId"));
+export type ZoneId = typeof ZoneId.Type;
+
+export const ZoneLevel = Schema.Literals(["lieu_dit", "locality", "commune"]);
+export type ZoneLevel = typeof ZoneLevel.Type;
+
+// "high" (parcels declared by the producer) comes later.
+export const Confidence = Schema.Literals(["low", "medium"]);
+export type Confidence = typeof Confidence.Type;
+
+// A place name as typed or read on a label. Matching ignores case, accents and punctuation.
+export const PlaceName = Schema.NonEmptyString.check(Schema.isMaxLength(100));
+
+export const ZoneRef = Schema.Struct({ id: ZoneId, name: Schema.String });
+export type ZoneRef = typeof ZoneRef.Type;
+
+// Light form, for a choice between ambiguous names: no geometry.
+export const ZoneCandidate = Schema.Struct({
+  id: ZoneId,
+  name: Schema.String,
+  level: ZoneLevel,
+  // The locality a lieu-dit lies in; null for localities and communes.
+  locality: Schema.NullOr(ZoneRef),
+  parcelCount: Schema.Int,
+});
+export type ZoneCandidate = typeof ZoneCandidate.Type;
+
+// Full form. Geometry in WGS84: the area of a locality or commune; for a lieu-dit, which is a
+// point in the source, the union of its parcels.
+export const Zone = Schema.Struct({
+  id: ZoneId,
+  name: Schema.String,
+  level: ZoneLevel,
+  confidence: Confidence,
+  locality: Schema.NullOr(ZoneRef),
+  // Communes holding the zone's vineyard parcels: a locality can span two (Cormondrèche).
+  communes: Schema.Array(ZoneRef),
+  parcelCount: Schema.Int,
+  geometry: MultiPolygon,
+});
+export type Zone = typeof Zone.Type;
+
+// What became of the qualifier ("Les Ruillères, Auvernier"): none was given, it picked the
+// zone, or it matched nothing and the name was resolved without it (confidence then lowered).
+export const QualifierUse = Schema.Literals(["none", "matched", "ignored"]);
+export type QualifierUse = typeof QualifierUse.Type;
+
+export const ZoneResolution = Schema.Union([
+  Schema.TaggedStruct("Resolved", { zone: Zone, qualifier: QualifierUse }),
+  Schema.TaggedStruct("Ambiguous", {
+    candidates: Schema.Array(ZoneCandidate),
+    qualifier: QualifierUse,
+  }),
+]);
+export type ZoneResolution = typeof ZoneResolution.Type;
+
+export class ZoneNotFound extends Schema.TaggedError<ZoneNotFound>()(
+  "ZoneNotFound",
+  { name: Schema.String },
+  { httpApiStatus: 404 },
+) {}

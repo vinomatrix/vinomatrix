@@ -5,6 +5,7 @@ import { SqlClient } from "effect/sql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PgLive } from "../db/Db.ts";
 import { ApiRoutes } from "../server.ts";
+import { ZoneRepo } from "../zones/ZoneRepo.ts";
 import { ParcelRepo } from "./ParcelRepo.ts";
 
 // HTTP → handler → ParcelRepo → PostGIS, against a migrated database (`pnpm db:migrate`).
@@ -21,7 +22,7 @@ const removeTestParcels = () =>
 const routesWith = (repo: Layer.Layer<ParcelRepo, never, SqlClient.SqlClient>) =>
   HttpRouter.toWebHandler(
     ApiRoutes.pipe(
-      Layer.provide(repo),
+      Layer.provide([repo, ZoneRepo.layer]),
       Layer.provide(PgLive),
       Layer.provideMerge(HttpServer.layerServices),
       Layer.orDie,

@@ -4,6 +4,10 @@ import { HttpRouter, HttpServer } from "effect/http";
 import { afterAll, describe, expect, it } from "vitest";
 import { ParcelRepo } from "./parcels/ParcelRepo.ts";
 import { ApiRoutes } from "./server.ts";
+import { ZoneRepo } from "./zones/ZoneRepo.ts";
+
+// The zone routes have their own tests (zones/http.test.ts).
+const noZones = ZoneRepo.layerMemory({ matches: { qualifierKey: null, matches: [] }, zones: [] });
 
 const fixture: ParcelFeature = {
   type: "Feature",
@@ -28,7 +32,7 @@ const fixture: ParcelFeature = {
 describe("ApiRoutes (in memory)", () => {
   const { handler, dispose } = HttpRouter.toWebHandler(
     ApiRoutes.pipe(
-      Layer.provide(ParcelRepo.layerMemory([fixture])),
+      Layer.provide([ParcelRepo.layerMemory([fixture]), noZones]),
       // provideMerge: the compression middleware also needs HttpPlatform at request time.
       Layer.provideMerge(HttpServer.layerServices),
     ),
@@ -73,7 +77,7 @@ describe("ApiRoutes compression", () => {
   }));
   const { handler, dispose } = HttpRouter.toWebHandler(
     ApiRoutes.pipe(
-      Layer.provide(ParcelRepo.layerMemory(many)),
+      Layer.provide([ParcelRepo.layerMemory(many), noZones]),
       Layer.provideMerge(HttpServer.layerServices),
     ),
   );
