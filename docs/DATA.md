@@ -85,3 +85,8 @@ Limits: the declarations cover farms that claim direct payments. Very small or h
 
 - 59 501 days from 1864-01-01, no empty daily mean (as of 2026-12-01).
 - The recent file can lag: on 2026-12-01 it jumped from 26 November to 1 December. `load_daily_temperature` logs every gap and does not fill it; the next run adds the days MeteoSwiss publishes late. Heat sums over a gap are too low, which is why the domain `DailySeries` schema rejects gaps.
+- Late publication is tolerated for 10 days (`LATE_PUBLICATION`). When the first missing day of a gap, or the last day of the series, is older than that, `load_daily_temperature` raises **before** writing to the database: it is a real hole, not a delay.
+
+### Yearly switch
+
+Each January MeteoSwiss moves last year from `recent` into `historical`, and `recent` restarts on 1 January. The exact switch date is not documented, so `fetch_meteoswiss` checks the cached `historical` by its **content**: when it does not reach 31 December of last year, it is downloaded again, on every run until MeteoSwiss has switched. A stale `historical` next to a fresh `recent` would otherwise leave the whole previous year out; the 10-day rule above makes that case fail loudly.
