@@ -97,7 +97,8 @@ pnpm skills:unmount [-- name]   delete the mirror
 - Adding a dependency when 30 lines will do
 - Abstractions before the second use
 - "While I'm here" refactors — open an issue instead
-- Any work on 3D, LLM explanations, other regions, OCR, pricing, social features before M5
+- Any work on 3D, LLM explanations, other regions, OCR, pricing, social features before M5. Single exception: label reading with a vision model, plus its evals, in milestone M-AI (`docs/adr/0005-scope-ai-label-extraction-and-evals.md`). No RAG.
+- Linking a wine to a single parcel: the decoder works on the aggregated profile of a commune / lieu-dit (`docs/adr/0004-wine-terroir-linking-unit.md`), with aggregation in SQL.
 
 ## Language
 
