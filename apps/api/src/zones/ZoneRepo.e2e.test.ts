@@ -14,6 +14,7 @@ import { ZoneRepo } from "./ZoneRepo.ts";
 //
 //   locality "St-Testin" (1 km square)  ⊃  parcels TEST_ZONE_1, TEST_ZONE_2, lieu-dit "Les Essais"
 //   locality "Sans-Vignes" (next to it)    no parcel: invisible to the API
+//   locality "Collectif" (further east)    stored as a GeometryCollection, parcel TEST_ZONE_3
 
 const runSql = (statement: (sql: SqlClient.SqlClient) => Effect.Effect<unknown, unknown>) =>
   Effect.runPromise(
@@ -51,6 +52,10 @@ describe.skipIf(!process.env.DATABASE_URL)("/zones against PostGIS", () => {
              ST_Multi(ST_MakeEnvelope(2691000, 1283000, 2692000, 1284000, 2056))),
             ('commune:test_e2e_c', 'commune', 'Testcommune',
              ST_Multi(ST_MakeEnvelope(2690000, 1283000, 2692000, 1284000, 2056))),
+            ('locality:test_e2e_3', 'locality', 'Collectif',
+             ST_GeomFromText('GEOMETRYCOLLECTION(POLYGON((2693000 1283000, 2694000 1283000,
+               2694000 1284000, 2693000 1284000, 2693000 1283000)),
+               LINESTRING(2693000 1283000, 2694000 1284000))', 2056)),
             ('lieu_dit:test_e2e_l', 'lieu_dit', 'Les Essais',
              ST_SetSRID(ST_MakePoint(2690105, 1283105), 2056))
         `,
@@ -62,7 +67,9 @@ describe.skipIf(!process.env.DATABASE_URL)("/zones against PostGIS", () => {
               ('TEST_ZONE_1', ST_Multi(ST_MakeEnvelope(2690100, 1283100, 2690110, 1283110, 2056)),
                100, 'commune:test_e2e_c', 'locality:test_e2e_1', 'lieu_dit:test_e2e_l'),
               ('TEST_ZONE_2', ST_Multi(ST_MakeEnvelope(2690200, 1283100, 2690210, 1283110, 2056)),
-               100, 'commune:test_e2e_c', 'locality:test_e2e_1', 'lieu_dit:test_e2e_l')
+               100, 'commune:test_e2e_c', 'locality:test_e2e_1', 'lieu_dit:test_e2e_l'),
+              ('TEST_ZONE_3', ST_Multi(ST_MakeEnvelope(2693100, 1283100, 2693110, 1283110, 2056)),
+               100, NULL, 'locality:test_e2e_3', NULL)
           `,
         ),
       ),
@@ -118,6 +125,28 @@ describe.skipIf(!process.env.DATABASE_URL)("/zones against PostGIS", () => {
       parcelCount: 2,
     });
     expect(body.zone.geometry.coordinates).toHaveLength(2); // two separate parcels
+  });
+
+  it("treats a qualifier that normalizes to nothing as no qualifier", async () => {
+    for (const blank of ["%20", "%20NE"]) {
+      const { body } = await resolve(`name=Les%20Essais&qualifier=${blank}`);
+      if (body?._tag !== "Resolved") throw new Error("expected Resolved");
+      expect([body.qualifier, body.zone.confidence]).toEqual(["none", "medium"]);
+    }
+  });
+
+  it("accepts a locality's own name as qualifier (St-Testin, St-Testin)", async () => {
+    const { body } = await resolve("name=St-Testin&qualifier=Saint-Testin");
+    if (body?._tag !== "Resolved") throw new Error("expected Resolved");
+    expect([body.zone.id, body.qualifier]).toEqual(["locality:test_e2e_1", "matched"]);
+  });
+
+  it("serves the polygons of a zone stored as a GeometryCollection", async () => {
+    const { status, body } = await resolve("name=Collectif");
+    expect(status).toBe(200);
+    if (body?._tag !== "Resolved") throw new Error("expected Resolved");
+    expect(body.zone.geometry.type).toBe("MultiPolygon");
+    expect(body.zone.geometry.coordinates).toHaveLength(1); // the line is dropped
   });
 
   it("ignores zones without vineyard parcels", async () => {

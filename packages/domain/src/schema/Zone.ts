@@ -59,8 +59,17 @@ export const ZoneResolution = Schema.Union([
 ]);
 export type ZoneResolution = typeof ZoneResolution.Type;
 
+// No zone with vines has this place name (GET /zones/resolve).
 export class ZoneNotFound extends Schema.TaggedError<ZoneNotFound>()(
   "ZoneNotFound",
   { name: Schema.String },
+  { httpApiStatus: 404 },
+) {}
+
+// No zone with vines has this id (GET /zones/:id). Distinct from ZoneNotFound, so a client never
+// shows an id as if it were a place name.
+export class UnknownZone extends Schema.TaggedError<UnknownZone>()(
+  "UnknownZone",
+  { id: ZoneId },
   { httpApiStatus: 404 },
 ) {}

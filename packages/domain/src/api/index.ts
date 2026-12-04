@@ -2,7 +2,14 @@ import { Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { Bbox } from "../schema/Bbox.ts";
 import { ParcelCollection } from "../schema/Parcel.ts";
-import { PlaceName, Zone, ZoneId, ZoneNotFound, ZoneResolution } from "../schema/Zone.ts";
+import {
+  PlaceName,
+  UnknownZone,
+  Zone,
+  ZoneId,
+  ZoneNotFound,
+  ZoneResolution,
+} from "../schema/Zone.ts";
 
 // HttpApi contract shared by apps/api (implements it) and apps/web (calls it).
 
@@ -32,7 +39,7 @@ export class ZonesGroup extends HttpApiGroup.make("zones")
     HttpApiEndpoint.get("get", "/:id", {
       params: { id: ZoneId },
       success: Zone,
-      error: ZoneNotFound,
+      error: UnknownZone,
     }),
   )
   .prefix("/zones") {}

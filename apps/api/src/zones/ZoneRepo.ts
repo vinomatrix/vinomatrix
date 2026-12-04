@@ -24,9 +24,11 @@ const MatchRow = Schema.Struct({
   locality_key: Schema.NullOr(Schema.String),
   commune_keys: Schema.Array(Schema.String),
   parcel_count: Schema.Int,
-  qualifier_key: Schema.NullOr(Schema.String),
 });
 const decodeMatchRows = Schema.decodeUnknownEffect(Schema.Array(MatchRow));
+
+const KeyRow = Schema.Struct({ key: Schema.NullOr(Schema.String) });
+const decodeKeyRows = Schema.decodeUnknownEffect(Schema.Array(KeyRow));
 
 const ZoneRow = Schema.Struct({
   id: ZoneId,
@@ -68,16 +70,29 @@ export class ZoneRepo extends Context.Service<
         OR (z.level = 'lieu_dit' AND p.lieu_dit_id = z.id)
       )`;
 
+      // A qualifier that normalizes to nothing (" ", " NE") was not meaningfully given: null.
+      const qualifierKeyOf = Effect.fn("ZoneRepo.qualifierKey")(function* (qualifier: string) {
+        const rows = yield* sql`SELECT NULLIF(normalize_place_name(${qualifier}), '') AS key`.pipe(
+          Effect.orDie,
+        );
+        const [row] = yield* decodeKeyRows(rows).pipe(Effect.orDie);
+        return row?.key ?? null;
+      });
+
       // Light: no geometry, enough for the rule and for a list of candidates.
       const matches = Effect.fn("ZoneRepo.matches")(function* (
         name: string,
         qualifier: string | undefined,
       ) {
+        const qualifierKey = qualifier === undefined ? null : yield* qualifierKeyOf(qualifier);
+        // A locality lies in itself: "Auvernier, Auvernier" agrees with the locality Auvernier.
+        // A commune is already among the communes of its own parcels.
         const rows = yield* sql`
           SELECT z.id, z.name, z.level,
-                 l.id AS locality_id, l.name AS locality_name, l.name_norm AS locality_key,
-                 v.commune_keys, v.parcel_count,
-                 normalize_place_name(${qualifier ?? null}) AS qualifier_key
+                 l.id AS locality_id, l.name AS locality_name,
+                 CASE WHEN z.level = 'locality' THEN z.name_norm ELSE l.name_norm END
+                   AS locality_key,
+                 v.commune_keys, v.parcel_count
           FROM zone z
           LEFT JOIN zone l ON l.id = z.locality_id
           CROSS JOIN LATERAL (
@@ -93,7 +108,7 @@ export class ZoneRepo extends Context.Service<
         `.pipe(Effect.orDie);
         const decoded = yield* decodeMatchRows(rows).pipe(Effect.orDie);
         return {
-          qualifierKey: decoded[0]?.qualifier_key ?? null,
+          qualifierKey,
           matches: decoded.map((row): ZoneMatch => ({
             id: row.id,
             name: row.name,
@@ -108,18 +123,28 @@ export class ZoneRepo extends Context.Service<
 
       const findById = Effect.fn("ZoneRepo.findById")(function* (id: ZoneId) {
         // A lieu-dit is a point in the source: its geometry is the union of its parcels.
+        // - The union is aggregated for lieux-dits only: FILTER, because a CASE around an
+        //   aggregate does not stop Postgres from computing it.
+        // - ST_CollectionExtract(…, 3) keeps the polygonal parts: the column accepts any
+        //   geometry, and a GeometryCollection would not decode as MultiPolygon.
+        // - One pass over the parcels gives the count, the union and the commune ids.
         const rows = yield* sql`
           SELECT z.id, z.name, z.level,
                  l.id AS locality_id, l.name AS locality_name,
                  cm.communes, v.parcel_count,
                  ST_AsGeoJSON(
-                   ST_Transform(ST_Multi(CASE WHEN z.level = 'lieu_dit' THEN v.parcels ELSE z.geom END), 4326),
+                   ST_Transform(
+                     ST_Multi(ST_CollectionExtract(
+                       CASE WHEN z.level = 'lieu_dit' THEN v.parcels ELSE z.geom END, 3)),
+                     4326),
                    6
                  ) AS geometry
           FROM zone z
           LEFT JOIN zone l ON l.id = z.locality_id
           CROSS JOIN LATERAL (
-            SELECT count(*)::int AS parcel_count, ST_Union(p.geom) AS parcels
+            SELECT count(*)::int AS parcel_count,
+                   ST_Union(p.geom) FILTER (WHERE z.level = 'lieu_dit') AS parcels,
+                   array_agg(DISTINCT p.commune_id) AS commune_ids
             FROM parcel p
             WHERE ${ofZone}
           ) v
@@ -129,7 +154,7 @@ export class ZoneRepo extends Context.Service<
                      '[]'
                    )::text AS communes
             FROM zone c
-            WHERE c.id IN (SELECT p.commune_id FROM parcel p WHERE ${ofZone})
+            WHERE c.id = ANY (v.commune_ids)
           ) cm
           WHERE z.id = ${id} AND v.parcel_count > 0
         `.pipe(Effect.orDie);

@@ -144,7 +144,10 @@ describe("GET /zones/:id", () => {
     expect(await response.json()).toMatchObject({ id: RUILLERES_B, level: "lieu_dit" });
   });
 
-  it("answers 404 for an unknown zone", async () => {
-    expect((await api.get("/zones/locality%3A9999-00")).status).toBe(404);
+  it("answers 404 UnknownZone, with the id, for an unknown zone", async () => {
+    const response = await api.get("/zones/locality%3A9999-00");
+    expect(response.status).toBe(404);
+    // Not ZoneNotFound with the id in `name`: a client would show the id as a place name.
+    expect(await response.json()).toEqual({ _tag: "UnknownZone", id: "locality:9999-00" });
   });
 });

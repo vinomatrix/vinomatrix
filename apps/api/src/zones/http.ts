@@ -1,5 +1,5 @@
 import { VinomatrixApi } from "@vinomatrix/domain/api";
-import { ZoneNotFound } from "@vinomatrix/domain/schema";
+import { UnknownZone, type ZoneId, ZoneNotFound } from "@vinomatrix/domain/schema";
 import { resolveZone } from "@vinomatrix/domain/zones";
 import { Effect, Option } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
@@ -13,11 +13,11 @@ export const ZonesHttp = HttpApiBuilder.group(
   Effect.fn(function* (handlers) {
     const zones = yield* ZoneRepo;
 
-    const zoneById = (id: Parameters<typeof zones.findById>[0], name: string) =>
+    const zoneById = (id: ZoneId) =>
       zones.findById(id).pipe(
         Effect.flatMap(
           Option.match({
-            onNone: () => Effect.fail(new ZoneNotFound({ name })),
+            onNone: () => Effect.fail(new UnknownZone({ id })),
             onSome: Effect.succeed,
           }),
         ),
@@ -47,7 +47,12 @@ export const ZonesHttp = HttpApiBuilder.group(
                 qualifier: decision.qualifier,
               };
             case "Resolved": {
-              const zone = yield* zoneById(decision.match.id, query.name);
+              // Gone between the two queries (a sync in between): reported as the name not found.
+              const zone = yield* zoneById(decision.match.id).pipe(
+                Effect.catchTag("UnknownZone", () =>
+                  Effect.fail(new ZoneNotFound({ name: query.name })),
+                ),
+              );
               return {
                 _tag: "Resolved" as const,
                 // The rule may lower the confidence (qualifier that matched nothing).
@@ -58,6 +63,6 @@ export const ZonesHttp = HttpApiBuilder.group(
           }
         }),
       )
-      .handle("get", ({ params }) => zoneById(params.id, params.id));
+      .handle("get", ({ params }) => zoneById(params.id));
   }),
 );
