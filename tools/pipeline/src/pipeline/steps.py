@@ -9,6 +9,8 @@ from pipeline.load import load_parcels
 from pipeline.meteoswiss import fetch_meteoswiss, load_daily_temperature
 from pipeline.parcels import fetch_parcels
 from pipeline.planted_share import load_planted_share
+from pipeline.zones import fetch_zones
+from pipeline.zones_load import attach_parcels, load_zones
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,18 @@ def step_load_daily_temperature(ctx: Context) -> None:
     load_daily_temperature(ctx)
 
 
+def step_fetch_zones(ctx: Context) -> None:
+    fetch_zones(ctx)
+
+
+def step_load_zones(ctx: Context) -> None:
+    load_zones(ctx)
+
+
+def step_attach_parcels(ctx: Context) -> None:
+    attach_parcels(ctx)
+
+
 STEPS: list[Step] = [
     Step(
         "fetch_parcels",
@@ -72,5 +86,21 @@ STEPS: list[Step] = [
         "load_daily_temperature",
         "Upsert NEU daily mean temperatures into PostGIS table `daily_temperature`; log gaps",
         step_load_daily_temperature,
+    ),
+    Step(
+        "fetch_zones",
+        "Fetch swisstopo localities (identify API), communes (GeoPackage), lieux-dits (CSV)",
+        step_fetch_zones,
+    ),
+    Step(
+        "load_zones",
+        "Upsert localities, communes and lieux-dits into PostGIS table `zone`",
+        step_load_zones,
+    ),
+    # After load_parcels and load_zones: attachments follow any change of either, every sync.
+    Step(
+        "attach_parcels",
+        "Set each parcel's commune, locality and nearest lieu-dit (within 500 m)",
+        step_attach_parcels,
     ),
 ]
